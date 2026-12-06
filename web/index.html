@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0b0f17">
+  <title>QuickDrop — P2P Dosya ve Pano Transferi</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand" id="brandHomeBtn" role="button" tabindex="0">
+        <span class="brand-dot" id="connDot"></span>
+        <span class="brand-name">QuickDrop</span>
+        <span class="brand-tag">P2P WebRTC</span>
+      </div>
+    </header>
+
+    <main id="homeView" class="view">
+      <div class="hero">
+        <h1>Anında P2P Transfer</h1>
+        <p>Sunucuya dosya yüklemeden, doğrudan cihazdan cihaza şifreli dosya ve pano paylaşımı.</p>
+      </div>
+
+      <div class="role-grid">
+        <button class="role-card" id="chooseHostBtn" type="button">
+          <div class="role-badge">ODA OLUŞTUR</div>
+          <h2>Dosya Gönder (Host)</h2>
+          <p>6 haneli oda kodu ve QR kod oluşturun, cihazları anında bağlayın.</p>
+        </button>
+
+        <button class="role-card" id="chooseReceiverBtn" type="button">
+          <div class="role-badge accent">ODAYA KATIL</div>
+          <h2>Dosya Al (Alıcı)</h2>
+          <p>Oda kodunu girin veya QR kodu okutarak doğrudan bağlanın.</p>
+        </button>
+      </div>
+    </main>
+
+    <main id="roomView" class="view hidden">
+      <div class="room-header">
+        <button class="btn btn-ghost" id="backHomeBtn" type="button">Geri Dön</button>
+        <div class="status-pill" id="statusPill">Hazırlanıyor...</div>
+      </div>
+
+      <section class="card hidden" id="hostSetupCard">
+        <div class="host-room-layout">
+          <div class="qr-box" id="qrBox">
+            <div class="qr-placeholder">QR hazırlanıyor...</div>
+          </div>
+          <div class="room-info">
+            <span class="field-label">6 Haneli Oda Kodu</span>
+            <div class="room-code" id="hostRoomCode">------</div>
+            <div class="btn-row">
+              <button class="btn btn-secondary" id="copyCodeBtn" type="button">Kodu Kopyala</button>
+              <button class="btn btn-secondary" id="copyLinkBtn" type="button">Linki Kopyala</button>
+              <button class="btn btn-ghost" id="newRoomBtn" type="button">Yeni Oda</button>
+            </div>
+            <p class="hint-text" id="hostWaitHint">Alıcının QR kodu okutması veya kodu girmesi bekleniyor.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="card hidden" id="receiverJoinCard">
+        <span class="field-label">Oda Kodunu Girin</span>
+        <div class="inline-row">
+          <input id="joinCodeInput" class="code-input" type="text" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="off">
+          <button class="btn btn-primary" id="joinRoomBtn" type="button">Bağlan</button>
+        </div>
+        <p class="hint-text" id="joinHint">Host ekranındaki 6 haneli kodu yazın.</p>
+      </section>
+
+      <section class="card hidden" id="transferWorkspace">
+        <div class="workspace-grid">
+          <div class="panel">
+            <h3>Gönder</h3>
+
+            <div class="dropzone" id="dropzone" tabindex="0">
+              <input id="fileInput" type="file" multiple hidden>
+              <p class="drop-title">Dosyaları buraya sürükleyin veya seçmek için dokunun</p>
+              <span class="hint-text">64 KB parçalı P2P aktarım — boyut sınırı yok</span>
+            </div>
+
+            <div class="progress-wrap hidden" id="sendProgressWrap">
+              <div class="progress-meta">
+                <span id="sendProgressName">Dosya gönderiliyor...</span>
+                <span id="sendProgressStats">0% · 0.00 MB/s</span>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill" id="sendProgressBar"></div>
+              </div>
+            </div>
+
+            <div class="text-send-box">
+              <label class="field-label" for="clipboardInput">Anlık Metin / Link (Pano)</label>
+              <textarea id="clipboardInput" rows="3" placeholder="Metin veya bağlantı yapıştırın..."></textarea>
+              <div class="btn-row">
+                <button class="btn btn-secondary" id="pasteSendBtn" type="button">Panodan Yapıştır</button>
+                <button class="btn btn-primary" id="sendTextBtn" type="button">Metni Gönder</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <h3>Gelenler</h3>
+              <label class="toggle-label">
+                <input type="checkbox" id="autoDownloadToggle" checked>
+                <span>Tekli dosyayı otomatik indir</span>
+              </label>
+            </div>
+
+            <div class="progress-wrap hidden" id="recvProgressWrap">
+              <div class="progress-meta">
+                <span id="recvProgressName">Dosya alınıyor...</span>
+                <span id="recvProgressStats">0% · 0.00 MB/s</span>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill accent-fill" id="recvProgressBar"></div>
+              </div>
+            </div>
+
+            <div class="zip-bar hidden" id="zipBar">
+              <span id="zipSummary">0 dosya hazır</span>
+              <button class="btn btn-primary" id="downloadZipBtn" type="button">Tümünü ZIP İndir</button>
+            </div>
+
+            <div class="feed-list" id="incomingFeed">
+              <div class="empty-state" id="emptyIncoming">Henüz gelen dosya veya metin yok.</div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="advanced-footer">
+      <button class="advanced-toggle" id="settingsToggleBtn" type="button">Gelişmiş Ayarlar</button>
+      <section class="settings-drawer hidden" id="settingsDrawer">
+        <label class="field-label" for="wsUrlInput">Signaling WebSocket Sunucusu</label>
+        <div class="inline-row">
+          <input id="wsUrlInput" type="url" placeholder="wss://ornek-sunucu.onrender.com" spellcheck="false" autocomplete="off">
+          <button class="btn btn-secondary" id="saveWsBtn" type="button">Kaydet</button>
+          <button class="btn btn-ghost" id="resetWsBtn" type="button">Varsayılan</button>
+        </div>
+        <p class="hint-text">Varsayılan sunucu otomatik ayarlıdır. Yalnızca özel bir sunucu kullanmak istediğinizde değiştirin.</p>
+      </section>
+    </footer>
+  </div>
+
+  <div class="toast hidden" id="toast"></div>
+</body>
+</html>
